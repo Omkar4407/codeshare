@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
-import 'screens/sign_in_page.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'widgets/animated_avatar.dart';
 import 'services/auth_service.dart';
 import 'utils/supabase_config.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  
   await SupabaseConfig.initialize();
+
+
   runApp(const MyApp());
 }
 
@@ -14,80 +19,295 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Geo-Tagged Photo Manager',
+    return const MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        inputDecorationTheme: InputDecorationTheme(
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
-      home: const AuthWrapper(),
-      routes: {
-        '/signin': (context) => const SignInPage(),
-        '/home': (context) => const PlaceholderHomePage(),
-      },
+      home: AuthScreen(),
     );
   }
 }
 
-class AuthWrapper extends StatefulWidget {
-  const AuthWrapper({super.key});
+/* ========================= AUTH SCREEN ========================= */
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
 
   @override
-  State<AuthWrapper> createState() => _AuthWrapperState();
+  State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthWrapperState extends State<AuthWrapper> {
-  final AuthService _authService = AuthService();
-  bool _isLoading = true;
-  bool _isAuthenticated = false;
+class _AuthScreenState extends State<AuthScreen> {
+  bool isLogin = true;
+  bool isPasswordFocused = false;
+  double lookValue = 0;
+
+  bool isLoading = false;
+  bool showSuccess = false;
+  bool showFailure = false;
+
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final usernameController = TextEditingController();
+
+  final emailFocus = FocusNode();
+  final passwordFocus = FocusNode();
+  final usernameFocus = FocusNode();
 
   @override
   void initState() {
     super.initState();
-    _checkAuthStatus();
+    emailFocus.addListener(_handleFocusChange);
+    passwordFocus.addListener(_handleFocusChange);
+    usernameFocus.addListener(_handleFocusChange);
   }
 
-  Future<void> _checkAuthStatus() async {
-    final isLoggedIn = _authService.isLoggedIn();
-    setState(() {
-      _isAuthenticated = isLoggedIn;
-      _isLoading = false;
-    });
+  void _handleFocusChange() {
+    final hasFocus =
+        emailFocus.hasFocus ||
+        passwordFocus.hasFocus ||
+        usernameFocus.hasFocus;
+
+    if (!hasFocus) {
+      setState(() {
+        isPasswordFocused = false;
+        lookValue = 0; // return avatar to idle
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    usernameController.dispose();
+    emailFocus.dispose();
+    passwordFocus.dispose();
+    usernameFocus.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F2F7),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              AnimatedAvatar(
+                isPasswordFocused: isPasswordFocused,
+                lookValue: lookValue,
+                success: showSuccess,
+                failure: showFailure,
+              ),
+
+              const SizedBox(height: 20),
+
+              isLogin ? _loginForm() : _signupForm(),
+
+              const Spacer(),
+
+              GestureDetector(
+                onTap: () {
+                  setState(() {
+                    isLogin = !isLogin;
+                    showSuccess = false;
+                    showFailure = false;
+                    lookValue = 0;
+                    isPasswordFocused = false;
+                  });
+                },
+                child: Text(
+                  isLogin
+                      ? "Don’t have an account? Sign up!"
+                      : "Already have an account? Login",
+                  style: const TextStyle(
+                    color: Colors.blue,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  /* ---------------- LOGIN FORM ---------------- */
+
+  Widget _loginForm() {
+    return Column(
+      children: [
+        TextField(
+          controller: emailController,
+          focusNode: emailFocus,
+          decoration: const InputDecoration(labelText: 'Email'),
+          onChanged: (v) => setState(() => lookValue = v.length * 4),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: passwordController,
+          focusNode: passwordFocus,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Password'),
+          onTap: () => setState(() => isPasswordFocused = true),
+        ),
+        const SizedBox(height: 16),
+        ElevatedButton(
+          onPressed: isLoading ? null : _login,
+          child: isLoading
+              ? const CircularProgressIndicator()
+              : const Text('Login'),
+        ),
+      ],
+    );
+  }
+
+  /* ---------------- SIGNUP FORM ---------------- */
+
+  Widget _signupForm() {
+    return Column(
+      children: [
+        TextField(
+          controller: usernameController,
+          focusNode: usernameFocus,
+          decoration: const InputDecoration(labelText: 'Username'),
+          onChanged: (v) => setState(() => lookValue = v.length * 4),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: emailController,
+          focusNode: emailFocus,
+          decoration: const InputDecoration(labelText: 'Email'),
+          onChanged: (v) => setState(() => lookValue = v.length * 4),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: passwordController,
+          focusNode: passwordFocus,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Password'),
+          onTap: () => setState(() => isPasswordFocused = true),
+        ),
+        const SizedBox(height: 16),
+        ElevatedButton(
+          onPressed: isLoading ? null : _signup,
+          child: isLoading
+              ? const CircularProgressIndicator()
+              : const Text('Sign Up'),
+        ),
+      ],
+    );
+  }
+
+  /* ---------------- AUTH LOGIC ---------------- */
+
+  Future<void> _login() async {
+    setState(() {
+      isLoading = true;
+      showSuccess = false;
+      showFailure = false;
+    });
+
+    try {
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: emailController.text.trim(),
+        password: passwordController.text.trim(),
+      );
+
+      setState(() => showSuccess = true);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Login successful')),
+      );
+
+      await Future.delayed(const Duration(milliseconds: 900));
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      );
+    } catch (e) {
+      setState(() => showFailure = true);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
       );
     }
 
-    if (_isAuthenticated) {
-      return const PlaceholderHomePage();
+    setState(() => isLoading = false);
+  }
+
+  Future<void> _signup() async {
+  setState(() {
+    isLoading = true;
+    showSuccess = false;
+    showFailure = false;
+  });
+
+  try {
+    final res = await Supabase.instance.client.auth.signUp(
+      email: emailController.text.trim(),
+      password: passwordController.text.trim(),
+    );
+
+    /// 🔴 CASE: EMAIL ALREADY EXISTS
+    /// Supabase reuses the account and creates a session
+    if (res.user != null && res.user!.identities!.isEmpty) {
+      // ⛔ FORCE LOGOUT (CRITICAL)
+      await Supabase.instance.client.auth.signOut();
+
+      setState(() {
+        showFailure = true;
+        isLogin = true; // switch to login UI
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Account already exists. Please log in."),
+        ),
+      );
+
+      return; // ⛔ DO NOT NAVIGATE
     }
 
-    return const SignInPage();
+    /// ✅ CASE: NEW USER
+    setState(() => showSuccess = true);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          "Signup successful. Please check your email before logging in.",
+        ),
+      ),
+    );
+
+    // ⛔ IMPORTANT:
+    // DO NOT navigate to HomeScreen on signup
+
+  } catch (e) {
+    setState(() => showFailure = true);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(e.toString())),
+    );
   }
+
+  setState(() => isLoading = false);
 }
 
-// Placeholder for Home Page (will be created in next module)
-class PlaceholderHomePage extends StatelessWidget {
-  const PlaceholderHomePage({super.key});
+}
+
+/* ========================= HOME SCREEN ========================= */
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final user = Supabase.instance.client.auth.currentUser;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Home'),
@@ -95,32 +315,19 @@ class PlaceholderHomePage extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () async {
-              final authService = AuthService();
-              await authService.logout();
-              if (context.mounted) {
-                Navigator.of(context).pushReplacementNamed('/signin');
-              }
+              await Supabase.instance.client.auth.signOut();
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const AuthScreen()),
+              );
             },
           ),
         ],
       ),
-      body: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.check_circle, size: 80, color: Colors.green),
-            SizedBox(height: 16),
-            Text(
-              'Sign In Successful!',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Home page will be implemented in the next module',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-          ],
+      body: Center(
+        child: Text(
+          'Welcome ${user?.email ?? ''}',
+          style: const TextStyle(fontSize: 20),
         ),
       ),
     );
