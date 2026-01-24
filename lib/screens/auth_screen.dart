@@ -88,9 +88,12 @@ class _AuthScreenState extends State<AuthScreen> {
           child: Column(
             children: [
               AnimatedAvatar(
-                isPassword: isPassword,
+                isPasswordFocused: isPassword,
                 lookValue: lookValue,
+                success: false,
+                failure: false,
               ),
+
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 400),
                 child: isLogin
