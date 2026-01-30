@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:login_screen/screens/camera_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+import 'core/image_store.dart'; //sarvi 
 import 'auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
+  await ImageStore.load();//sarvi 
   await Supabase.initialize(
     url: 'https://jxhyryktmhzfrtroggbf.supabase.co',
     anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4aHlyeWt0bWh6ZnJ0cm9nZ2JmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjUxMDA1MTEsImV4cCI6MjA4MDY3NjUxMX0.4f3Myd6yDGY7-gL81QTmL_qnU8asE72XImITASrFi4M',
@@ -14,7 +15,7 @@ Future<void> main() async {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatelessWidget { 
   const MyApp({super.key});
 
   @override
